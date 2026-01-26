@@ -1,32 +1,40 @@
 import { useEffect, useRef } from 'react'
 import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision'
-export const VisionEngine = () => {
-  // 1. The "Hook" into the DOM
+
+// Define the "Props" (The inputs/outputs for this component)
+// We are asking the parent: "Give me a function to call when focus changes"
+interface VisionEngineProps {
+  onDistractionChange: (isDistracted: boolean) => void
+}
+
+export const VisionEngine = ({ onDistractionChange }: VisionEngineProps) => {
+  //The "Hook" into the DOM
   const videoRef = useRef<HTMLVideoElement>(null)
   //Reference to our invisible scratchpad
   const canvasRef = useRef<HTMLCanvasElement>(null)
   //Ref to store the loaded AI Model so we can use it anywhere
   const faceLandmarkerRef = useRef<FaceLandmarker | null>(null)
-  // 2. The "Side Effect" to start the camera
+  //The "Side Effect" to start the camera
+  const lastDistractionState = useRef<boolean>(false) // To avoid spamming the parent
   useEffect(() => {
     const init = async () => {
       await setupModel()
       startCamera()
     }
     init()
-    // [NEW] 2. Set up the Analysis Loop (The Heartbeat)
+    // Set up the Analysis Loop (The Heartbeat)
     const intervalId = setInterval(() => {
       analyzeFrame()
     }, 1000) // Run this every 1000ms (1 second)
 
-    // [NEW] 3. Cleanup Function
+    // Cleanup Function
     // This runs automatically if this component is removed from the screen
     return () => {
       clearInterval(intervalId)
     }
   }, [])
 
-  // [NEW] Function to download and set up the AI
+  // Function to download and set up the AI
   const setupModel = async () => {
     try {
       // Load the WASM files from Google's CDN
@@ -50,7 +58,7 @@ export const VisionEngine = () => {
     }
   }
 
-  // 3. The Function to get the stream
+  // The Function to get the stream
   const startCamera = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -67,9 +75,9 @@ export const VisionEngine = () => {
     }
   }
 
-  // [NEW] 4. The Logic Function
+  // The Logic Function
   const analyzeFrame = () => {
-    // Safety check: Ensure both Video and Canvas exist in the DOM
+    // Ensure both Video and Canvas exist in the DOM
     if (!videoRef.current || !canvasRef.current || !faceLandmarkerRef.current) return
 
     const video = videoRef.current
@@ -80,35 +88,59 @@ export const VisionEngine = () => {
 
     // Ensure video is playing
     if (video.readyState === video.HAVE_ENOUGH_DATA) {
-      // [NEW] The AI Detection Step
+      // The AI Detection Step
       // We pass the raw HTML Video element directly to the AI
       const results = faceLandmarkerRef.current.detectForVideo(video, Date.now())
 
-      // Check if a face was found
       if (results.faceLandmarks.length > 0) {
-        // results.faceLandmarks is an array of faces. We only want the first one [0].
-        const myFace = results.faceLandmarks[0]
+        const face = results.faceLandmarks[0]
 
-        // Log the first point (nose tip is usually around index 1 or 4) just to verify
-        console.log(`Face Detected! Nose Tip X: ${myFace[1].x}, Y: ${myFace[1].y}`)
-      } else {
-        console.log('No face detected.')
+        // The Math Logic
+        const isDistracted = checkHeadTurn(face)
+
+        // Only update parent if the state actually changed (optimization)
+        if (isDistracted !== lastDistractionState.current) {
+          lastDistractionState.current = isDistracted
+          onDistractionChange(isDistracted)
+          console.log(isDistracted ? 'DISTRACTED!' : 'Focused')
+        }
       }
     }
   }
 
-  // 4. The Render (UI)
+  // The Geometry Function
+  // Returns TRUE if distracted, FALSE if focused
+  const checkHeadTurn = (landmarks: any[]) => {
+    // Get Coordinates
+    const nose = landmarks[1]
+    const leftCheek = landmarks[234]
+    const rightCheek = landmarks[454]
+
+    // Calculate Distances (using only X coordinate for horizontal turn)
+    // Note: In video, "Left" is your actual right because of mirroring, but the logic holds relative.
+    const distToLeft = Math.abs(nose.x - leftCheek.x)
+    const distToRight = Math.abs(nose.x - rightCheek.x)
+
+    // The Ratio
+    // If one side is > 2.5x larger than the other, you are turning.
+    const ratio = distToLeft / distToRight
+
+    // Thresholds:
+    // If ratio > 2.5, nose is very close to right cheek (Turning Right)
+    // If ratio < 0.4, nose is very close to left cheek (Turning Left)
+    if (ratio > 2.5 || ratio < 0.4) {
+      return true // Distracted
+    }
+    return false // Focused
+  }
   return (
     <div style={{ position: 'fixed', top: 0, left: 0, opacity: 0.5, zIndex: 9999 }}>
-      {/* We make it visible for now for debugging */}
       <video
         ref={videoRef}
         autoPlay
         playsInline
         style={{ transform: 'scaleX(-1)' }} // Mirror the video
       />
-      {/* [NEW] 5. The Invisible Canvas */}
-      {/* We keep it hidden (display: none) because the user doesn't need to see it */}
       <canvas ref={canvasRef} style={{ display: 'none' }} />
     </div>
   )
