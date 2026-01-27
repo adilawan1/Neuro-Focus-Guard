@@ -1,0 +1,8 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* You can keep global resets here if you want */
+body {
+  @apply bg-navy-dark text-slate-200 overflow-hidden;
+}

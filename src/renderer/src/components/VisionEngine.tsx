@@ -11,7 +11,7 @@ export const VisionEngine = ({ onDistractionChange }: VisionEngineProps) => {
   //The "Hook" into the DOM
   const videoRef = useRef<HTMLVideoElement>(null)
   //Reference to our invisible scratchpad
-  const canvasRef = useRef<HTMLCanvasElement>(null)
+  // const canvasRef = useRef<HTMLCanvasElement>(null)
   //Ref to store the loaded AI Model so we can use it anywhere
   const faceLandmarkerRef = useRef<FaceLandmarker | null>(null)
   //The "Side Effect" to start the camera
@@ -78,13 +78,9 @@ export const VisionEngine = ({ onDistractionChange }: VisionEngineProps) => {
   // The Logic Function
   const analyzeFrame = () => {
     // Ensure both Video and Canvas exist in the DOM
-    if (!videoRef.current || !canvasRef.current || !faceLandmarkerRef.current) return
+    if (!videoRef.current || !faceLandmarkerRef.current) return
 
     const video = videoRef.current
-    const canvas = canvasRef.current
-    const context = canvas.getContext('2d')
-
-    if (!context) return
 
     // Ensure video is playing
     if (video.readyState === video.HAVE_ENOUGH_DATA) {
@@ -122,26 +118,30 @@ export const VisionEngine = ({ onDistractionChange }: VisionEngineProps) => {
     const distToRight = Math.abs(nose.x - rightCheek.x)
 
     // The Ratio
-    // If one side is > 2.5x larger than the other, you are turning.
+    // If one side is > 3x larger than the other, you are turning.
     const ratio = distToLeft / distToRight
 
     // Thresholds:
-    // If ratio > 2.5, nose is very close to right cheek (Turning Right)
-    // If ratio < 0.4, nose is very close to left cheek (Turning Left)
-    if (ratio > 2.5 || ratio < 0.4) {
+    // If ratio > 3, nose is very close to right cheek (Turning Right)
+    // If ratio < 0.1, nose is very close to left cheek (Turning Left)
+    if (ratio > 3 || ratio < 0.1) {
       return true // Distracted
     }
     return false // Focused
   }
   return (
-    <div style={{ position: 'fixed', top: 0, left: 0, opacity: 0.5, zIndex: 9999 }}>
+    <div className="fixed inset-0 -z-10 bg-black">
       <video
         ref={videoRef}
         autoPlay
         playsInline
-        style={{ transform: 'scaleX(-1)' }} // Mirror the video
+        // 'w-full h-full object-cover' = Fill screen without stretching (crop if needed)
+        // 'opacity-50' = Darken video slightly so text is readable
+        className="w-full h-full object-cover opacity-60 transform -scale-x-100"
       />
-      <canvas ref={canvasRef} style={{ display: 'none' }} />
+
+      {/* Optional: Add a subtle grid overlay for that "Sci-Fi" feel */}
+      <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20"></div>
     </div>
   )
 }
