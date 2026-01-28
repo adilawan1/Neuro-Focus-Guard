@@ -1,43 +1,20 @@
-appId: com.electron.app
-productName: neuro-focus-guard
+appId: com.yourname.neurofocusguard
+productName: Neuro Focus Guard
 directories:
-  buildResources: build
+  buildResources: resources # This is where it looks for the icon
+  output: dist # This is where the .exe will appear
+
 files:
-  - '!**/.vscode/*'
-  - '!src/*'
-  - '!electron.vite.config.{js,ts,mjs,cjs}'
-  - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
-  - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
-  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
-asarUnpack:
-  - resources/**
+  - 'out/**/*' # This includes your compiled code
+
+# [NEW] Windows Specific Settings
 win:
-  executableName: neuro-focus-guard
+  target: nsis # "nsis" = Standard Setup.exe Installer
+  icon: resources/icon.ico # Your new icon
+  artifactName: ${productName}-Setup-${version}.${ext}
+
+# [NEW] The Installer Settings
 nsis:
-  artifactName: ${name}-${version}-setup.${ext}
-  shortcutName: ${productName}
-  uninstallDisplayName: ${productName}
-  createDesktopShortcut: always
-mac:
-  entitlementsInherit: build/entitlements.mac.plist
-  extendInfo:
-    - NSCameraUsageDescription: Application requests access to the device's camera.
-    - NSMicrophoneUsageDescription: Application requests access to the device's microphone.
-    - NSDocumentsFolderUsageDescription: Application requests access to the user's Documents folder.
-    - NSDownloadsFolderUsageDescription: Application requests access to the user's Downloads folder.
-  notarize: false
-dmg:
-  artifactName: ${name}-${version}.${ext}
-linux:
-  target:
-    - AppImage
-    - snap
-    - deb
-  maintainer: electronjs.org
-  category: Utility
-appImage:
-  artifactName: ${name}-${version}.${ext}
-npmRebuild: false
-publish:
-  provider: generic
-  url: https://example.com/auto-updates
+  oneClick: false # Let user choose install folder
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
